@@ -19,6 +19,7 @@ import { SendPage } from '@/components/wallet/SendPage';
 import { SendConfirmPage } from '@/components/wallet/SendConfirmPage';
 import { SettingsPage } from '@/components/wallet/SettingsPage';
 import { PasswordResetPage } from '@/components/wallet/PasswordResetPage';
+import { NetworkNodesPage } from '@/components/wallet/NetworkNodesPage';
 import { Separator } from '@/components/ui/separator';
 import { getWalletCore, type WasmLoadProgress } from '@/core/wasm';
 import { hasPassword, isUnlocked } from '@/core/password';
@@ -122,6 +123,8 @@ function PageRouter() {
       return <SettingsPage />;
     case 'password-reset':
       return <PasswordResetPage />;
+    case 'network-nodes':
+      return <NetworkNodesPage />;
     default:
       return <HomePage />;
   }

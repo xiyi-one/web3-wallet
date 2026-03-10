@@ -30,7 +30,7 @@ const popularNetworks: NetworkItem[] = [
 
 export function SelectNetworkPage() {
   const { selectedNetwork, setSelectedNetwork } = useNetworkStore();
-  const goHome = useNavigationStore((s) => s.goHome);
+  const { goHome, navigate, networkSelectReturnTo } = useNavigationStore();
   const [tab, setTab] = useState<Tab>('popular');
   const [search, setSearch] = useState('');
 
@@ -44,9 +44,21 @@ export function SelectNetworkPage() {
     );
   }, [search]);
 
+  const handleBack = () => {
+    if (networkSelectReturnTo) {
+      navigate(networkSelectReturnTo);
+    } else {
+      goHome();
+    }
+  };
+
   const handleSelect = (id: string) => {
     setSelectedNetwork(id);
-    goHome();
+    if (networkSelectReturnTo) {
+      navigate(networkSelectReturnTo);
+    } else {
+      goHome();
+    }
   };
 
   const tabs: { id: Tab; label: string }[] = [
@@ -58,7 +70,7 @@ export function SelectNetworkPage() {
   return (
     <div className="flex size-full flex-col overflow-hidden bg-background text-foreground">
       <header className="flex items-center gap-3 px-4 py-3">
-        <Button variant="ghost" size="icon-sm" onClick={goHome}>
+        <Button variant="ghost" size="icon-sm" onClick={handleBack}>
           <ArrowLeft className="size-4" />
         </Button>
         <h1 className="text-base font-semibold">Select network</h1>

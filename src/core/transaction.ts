@@ -1,13 +1,21 @@
 import { getWalletCore } from './wasm';
 import { getKeyStore } from './keystore';
 import { getActiveWalletId } from './wallet-manager';
-import { CHAIN_IDS, EVM_CHAIN_IDS, getChainConfig, getCoinType, type ChainId } from './chains/types';
+import {
+  CHAIN_IDS,
+  EVM_CHAIN_IDS,
+  getChainConfig,
+  getCoinType,
+  type ChainId,
+} from './chains/types';
 import * as evmProvider from './chains/evm/provider';
 import * as evmSigner from './chains/evm/signer';
 import * as btcProvider from './chains/bitcoin/provider';
 import * as btcSigner from './chains/bitcoin/signer';
 import * as solProvider from './chains/solana/provider';
 import * as solSigner from './chains/solana/signer';
+import * as tronProvider from './chains/tron/provider';
+import * as tronSigner from './chains/tron/signer';
 
 export interface SendTransactionParams {
   walletId: string;
@@ -44,6 +52,8 @@ export async function getBalance(
       return btcProvider.getBalance(account.address, config.rpcUrl);
     case CHAIN_IDS.SOLANA:
       return solProvider.getBalance(account.address, config.rpcUrl);
+    case CHAIN_IDS.TRON:
+      return tronProvider.getBalance(account.address, config.rpcUrl);
     default:
       throw new Error(`Balance query not supported for chain: ${chainId}`);
   }
@@ -74,6 +84,9 @@ export async function sendTransaction(
         break;
       case CHAIN_IDS.SOLANA:
         txHash = await sendSolTransaction(core, params, config.rpcUrl, privateKeyBytes);
+        break;
+      case CHAIN_IDS.TRON:
+        txHash = await sendTronTransaction(core, account.address, params, config.rpcUrl, privateKeyBytes);
         break;
       default:
         throw new Error(`Sending not supported for chain: ${params.chainId}`);
@@ -161,6 +174,24 @@ async function sendSolTransaction(
   );
 
   return solProvider.broadcastTransaction(signedTx, rpcUrl);
+}
+
+async function sendTronTransaction(
+  core: Awaited<ReturnType<typeof getWalletCore>>,
+  fromAddress: string,
+  params: SendTransactionParams,
+  rpcUrl: string,
+  privateKeyBytes: Uint8Array,
+): Promise<string> {
+  const rawJson = await tronProvider.createTransfer(
+    fromAddress,
+    params.toAddress,
+    params.amount,
+    rpcUrl,
+  );
+
+  const signedJson = tronSigner.signTransaction(core, { rawJson }, privateKeyBytes);
+  return tronProvider.broadcastTransaction(signedJson, rpcUrl);
 }
 
 export async function getBalanceForActiveWallet(chainId: ChainId): Promise<string> {

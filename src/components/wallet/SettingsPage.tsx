@@ -63,10 +63,10 @@ const THEME_OPTIONS: { value: Theme; label: string; icon: React.ReactNode }[] = 
 export function SettingsPage() {
   const goHome = useNavigationStore((s) => s.goHome);
   const navigate = useNavigationStore((s) => s.navigate);
+  const navigateToSelectNetwork = useNavigationStore((s) => s.navigateToSelectNetwork);
   const { theme, setTheme } = useThemeStore();
   const currency = useCurrencyStore((s) => s.currency);
   const language = useLanguageStore((s) => s.language);
-
   return (
     <div className="flex size-full flex-col overflow-hidden bg-background text-foreground">
       <header className="flex shrink-0 items-center gap-3 px-4 py-3">
@@ -131,7 +131,12 @@ export function SettingsPage() {
           <SettingsItem
             icon={<Network className="size-4" />}
             label="Custom networks"
-            onClick={() => navigate('select-network')}
+            onClick={() => navigateToSelectNetwork()}
+          />
+          <SettingsItem
+            icon={<Network className="size-4" />}
+            label="Node setting"
+            onClick={() => navigate('network-nodes')}
           />
           <SettingsItem
             icon={<Wallet className="size-4" />}

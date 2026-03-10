@@ -4,8 +4,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { CHAIN_CONFIGS } from '@/core/chains/types';
+import { CHAIN_CONFIGS, CHAIN_IDS } from '@/core/chains/types';
 import * as evmProvider from '@/core/chains/evm/provider';
+import * as tronProvider from '@/core/chains/tron/provider';
 import { useNavigationStore } from '@/stores/navigation';
 import { useWalletStore } from '@/stores/wallet';
 
@@ -27,9 +28,13 @@ export function SendPage() {
 
   const walletAddress = useMemo(() => {
     if (!wallet) return '';
+    if (sendContext?.chainId === CHAIN_IDS.TRON) {
+      const tronAccount = wallet.accounts?.find((a) => a.address.startsWith('T'));
+      if (tronAccount) return tronAccount.address;
+    }
     const acct = wallet.accounts?.find((a) => a.coin === 60);
     return acct?.address ?? wallet.accounts?.[0]?.address ?? '';
-  }, [wallet]);
+  }, [wallet, sendContext]);
 
   useEffect(() => {
     if (!sendContext || !walletAddress || !chainConfig) return;
@@ -40,7 +45,11 @@ export function SendPage() {
       try {
         let bal: string;
         if (sendContext!.isNative) {
-          bal = await evmProvider.getBalance(walletAddress, chainConfig!.rpcUrl);
+          if (sendContext!.chainId === CHAIN_IDS.TRON) {
+            bal = await tronProvider.getBalance(walletAddress, chainConfig!.rpcUrl);
+          } else {
+            bal = await evmProvider.getBalance(walletAddress, chainConfig!.rpcUrl);
+          }
         } else {
           bal = await evmProvider.getErc20Balance(
             sendContext!.tokenAddress!,

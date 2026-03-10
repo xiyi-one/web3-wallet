@@ -19,7 +19,8 @@ export type Page =
   | 'send'
   | 'send-confirm'
   | 'settings'
-  | 'password-reset';
+  | 'password-reset'
+  | 'network-nodes';
 
 export interface SendContext {
   symbol: string;
@@ -40,6 +41,8 @@ interface NavigationState {
   tokenDetailTarget: TokenDetailTarget | null;
   sendContext: SendContext | null;
   sendReturnPage: Page;
+  /** When set, SelectNetworkPage returns here after selection instead of home */
+  networkSelectReturnTo: Page | null;
 
   navigate: (page: Page) => void;
   navigateToTokenDetail: (target: TokenDetailTarget) => void;
@@ -47,6 +50,8 @@ interface NavigationState {
   navigateToSendConfirm: (ctx: SendContext) => void;
   setSendContext: (ctx: Partial<SendContext>) => void;
   goHome: () => void;
+  /** Open SelectNetworkPage; after selection, go to returnTo or home */
+  navigateToSelectNetwork: (returnTo?: Page) => void;
 }
 
 export const useNavigationStore = create<NavigationState>((set, get) => ({
@@ -54,6 +59,7 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
   tokenDetailTarget: null,
   sendContext: null,
   sendReturnPage: 'home',
+  networkSelectReturnTo: null,
 
   navigate: (page) => set({ page }),
   navigateToTokenDetail: (target) =>
@@ -67,4 +73,6 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
       sendContext: s.sendContext ? { ...s.sendContext, ...partial } : null,
     })),
   goHome: () => set({ page: 'home' }),
+  navigateToSelectNetwork: (returnTo) =>
+    set({ page: 'select-network', networkSelectReturnTo: returnTo ?? null }),
 }));

@@ -26,6 +26,7 @@ export const CHAIN_IDS = {
   LINEA: 'linea',
   BITCOIN: 'bitcoin',
   SOLANA: 'solana',
+  TRON: 'tron',
 } as const;
 
 export type ChainId = (typeof CHAIN_IDS)[keyof typeof CHAIN_IDS];
@@ -149,6 +150,15 @@ export const CHAIN_CONFIGS: Record<ChainId, ChainConfig> = {
     explorerUrl: 'https://explorer.solana.com',
     color: '#9945FF',
   },
+  [CHAIN_IDS.TRON]: {
+    id: CHAIN_IDS.TRON,
+    name: 'TRON',
+    symbol: 'TRX',
+    decimals: 6,
+    rpcUrl: 'https://api.trongrid.io',
+    explorerUrl: 'https://tronscan.org/#',
+    color: '#ff060a',
+  },
 };
 
 export const EVM_CHAIN_IDS: ChainId[] = [
@@ -172,6 +182,8 @@ export function getCoinType(core: WalletCore, chainId: ChainId): CoinType {
       return core.CoinType.bitcoin;
     case CHAIN_IDS.SOLANA:
       return core.CoinType.solana;
+    case CHAIN_IDS.TRON:
+      return core.CoinType.tron;
     default:
       return core.CoinType.ethereum;
   }
@@ -184,7 +196,12 @@ export function getChainConfig(chainId: string): ChainConfig {
 }
 
 export function getDefaultCoinTypes(core: WalletCore): CoinType[] {
-  return [core.CoinType.ethereum, core.CoinType.bitcoin, core.CoinType.solana];
+  return [
+    core.CoinType.ethereum,
+    core.CoinType.bitcoin,
+    core.CoinType.solana,
+    core.CoinType.tron,
+  ];
 }
 
 /** Resolve CoinType from wallet-core coin number (e.g. from ActiveAccount.coin). */
@@ -193,6 +210,7 @@ export function getCoinTypeByNumber(core: WalletCore, coinNumber: number): CoinT
     ...EVM_CHAIN_IDS,
     CHAIN_IDS.BITCOIN,
     CHAIN_IDS.SOLANA,
+    CHAIN_IDS.TRON,
   ];
   for (const id of ids) {
     const ct = getCoinType(core, id);

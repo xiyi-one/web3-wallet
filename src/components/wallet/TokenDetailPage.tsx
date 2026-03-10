@@ -13,7 +13,7 @@ import {
   ChevronRight,
   AlertCircle,
 } from 'lucide-react';
-import { CHAIN_CONFIGS, type ChainId } from '@/core/chains/types';
+import { CHAIN_CONFIGS, CHAIN_IDS, type ChainId } from '@/core/chains/types';
 import { getChainsForToken, getTokensForChain } from '@/core/chains/tokens';
 import { useNavigationStore } from '@/stores/navigation';
 import { useWalletStore } from '@/stores/wallet';
@@ -63,9 +63,13 @@ export function TokenDetailPage({ target }: Props) {
 
   const walletAddress = useMemo(() => {
     if (!wallet) return '0x...';
+    if (activeChain === CHAIN_IDS.TRON) {
+      const tronAccount = wallet.accounts?.find((a) => a.address.startsWith('T'));
+      if (tronAccount) return tronAccount.address;
+    }
     const account = wallet.accounts?.find((a) => a.coin === 60);
     return account?.address ?? wallet.accounts?.[0]?.address ?? '0x...';
-  }, [wallet]);
+  }, [wallet, activeChain]);
 
   const [copied, setCopied] = useState(false);
   const handleCopy = async () => {

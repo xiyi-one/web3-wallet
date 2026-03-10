@@ -9,6 +9,7 @@ import { useWalletStore } from '@/stores/wallet';
 export function WalletHeader() {
   const selectedNetwork = useNetworkStore((s) => s.selectedNetwork);
   const navigate = useNavigationStore((s) => s.navigate);
+  const navigateToSelectNetwork = useNavigationStore((s) => s.navigateToSelectNetwork);
   const activeWallet = useWalletStore((s) => s.activeWallet);
 
   const networkConfig =
@@ -33,7 +34,7 @@ export function WalletHeader() {
         <Button
           variant="ghost"
           size="icon-sm"
-          onClick={() => navigate('select-network')}
+          onClick={() => navigateToSelectNetwork()}
         >
           {networkConfig ? (
             <span

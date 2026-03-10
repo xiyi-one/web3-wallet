@@ -4,12 +4,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ArrowLeft, Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { formatEther, parseEther, parseUnits } from 'viem';
-import { CHAIN_CONFIGS } from '@/core/chains/types';
+import { CHAIN_CONFIGS, CHAIN_IDS } from '@/core/chains/types';
 import * as evmProvider from '@/core/chains/evm/provider';
 import * as evmSigner from '@/core/chains/evm/signer';
 import { getWalletCore } from '@/core/wasm';
 import { getKeyStore } from '@/core/keystore';
 import { verifyPassword } from '@/core/password';
+import { sendTransaction as coreSendTransaction } from '@/core/transaction';
 import { useNavigationStore } from '@/stores/navigation';
 import { useWalletStore } from '@/stores/wallet';
 
@@ -34,12 +35,24 @@ export function SendConfirmPage() {
 
   const walletAddress = (() => {
     if (!wallet) return '';
+    if (sendContext?.chainId === CHAIN_IDS.TRON) {
+      const tronAccount = wallet.accounts?.find((a) => a.address.startsWith('T'));
+      if (tronAccount) return tronAccount.address;
+    }
     const acct = wallet.accounts?.find((a) => a.coin === 60);
     return acct?.address ?? wallet.accounts?.[0]?.address ?? '';
   })();
 
   const estimateGasAndFees = useCallback(async () => {
     if (!sendContext || !chainConfig || !walletAddress) return;
+    if (sendContext.chainId === CHAIN_IDS.TRON) {
+      // TRON uses bandwidth/energy model; we don't estimate gas here.
+      setGasPrice(null);
+      setGasLimit(null);
+      setNonce(null);
+      setLoadingGas(false);
+      return;
+    }
     setLoadingGas(true);
     try {
       let data: string | undefined;
@@ -116,45 +129,58 @@ export function SendConfirmPage() {
   const broadcastTx = async () => {
     setStep('sending');
     try {
-      const core = await getWalletCore();
-      const keystore = await getKeyStore();
-      const storedWallet = await keystore.load(wallet!.id);
-      const account = storedWallet.activeAccounts.find((a) => a.coin === core.CoinType.ethereum.value);
-      if (!account) throw new Error('No EVM account found');
-
-      const privateKey = await keystore.getKey(wallet!.id, password, account);
-      const privateKeyBytes = privateKey.data();
-
-      let data: string | undefined;
-      let toAddr = sendContext.toAddress!;
-
-      if (!sendContext.isNative) {
-        data = evmProvider.encodeErc20Transfer(
-          sendContext.toAddress!,
-          sendContext.amount!,
-          sendContext.decimals,
+      if (sendContext.chainId === CHAIN_IDS.TRON) {
+        const result = await coreSendTransaction({
+          walletId: wallet!.id,
+          password,
+          chainId: sendContext.chainId,
+          toAddress: sendContext.toAddress!,
+          amount: sendContext.amount!,
+        });
+        setTxHash(result.txHash);
+      } else {
+        const core = await getWalletCore();
+        const keystore = await getKeyStore();
+        const storedWallet = await keystore.load(wallet!.id);
+        const account = storedWallet.activeAccounts.find(
+          (a) => a.coin === core.CoinType.ethereum.value,
         );
-        toAddr = sendContext.tokenAddress!;
+        if (!account) throw new Error('No EVM account found');
+
+        const privateKey = await keystore.getKey(wallet!.id, password, account);
+        const privateKeyBytes = privateKey.data();
+
+        let data: string | undefined;
+        let toAddr = sendContext.toAddress!;
+
+        if (!sendContext.isNative) {
+          data = evmProvider.encodeErc20Transfer(
+            sendContext.toAddress!,
+            sendContext.amount!,
+            sendContext.decimals,
+          );
+          toAddr = sendContext.tokenAddress!;
+        }
+
+        const signedTx = evmSigner.signTransaction(
+          core,
+          {
+            toAddress: toAddr,
+            amount: sendContext.isNative ? sendContext.amount! : '0',
+            chainId: chainConfig.chainId,
+            nonce: nonce!,
+            gasPrice: gasPrice!,
+            gasLimit: gasLimit!,
+            data,
+          },
+          privateKeyBytes,
+        );
+
+        privateKey.delete();
+
+        const hash = await evmProvider.broadcastTransaction(signedTx, chainConfig.rpcUrl);
+        setTxHash(hash);
       }
-
-      const signedTx = evmSigner.signTransaction(
-        core,
-        {
-          toAddress: toAddr,
-          amount: sendContext.isNative ? sendContext.amount! : '0',
-          chainId: chainConfig.chainId,
-          nonce: nonce!,
-          gasPrice: gasPrice!,
-          gasLimit: gasLimit!,
-          data,
-        },
-        privateKeyBytes,
-      );
-
-      privateKey.delete();
-
-      const hash = await evmProvider.broadcastTransaction(signedTx, chainConfig.rpcUrl);
-      setTxHash(hash);
       setStep('success');
     } catch (err) {
       setTxError(err instanceof Error ? err.message : 'Transaction failed');
