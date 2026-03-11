@@ -141,7 +141,7 @@ export function SettingsPage() {
           <SettingsItem
             icon={<BookUser className="size-4" />}
             label="Address book"
-            onClick={() => {}}
+            onClick={() => navigate('address-book')}
           />
           <SettingsItem
             icon={<Network className="size-4" />}

@@ -20,6 +20,7 @@ import { SendConfirmPage } from '@/components/wallet/SendConfirmPage';
 import { SettingsPage } from '@/components/wallet/SettingsPage';
 import { PasswordResetPage } from '@/components/wallet/PasswordResetPage';
 import { NetworkNodesPage } from '@/components/wallet/NetworkNodesPage';
+import { AddressBookPage } from '@/components/wallet/AddressBookPage';
 import { Separator } from '@/components/ui/separator';
 import { getWalletCore, type WasmLoadProgress } from '@/core/wasm';
 import { hasPassword, isUnlocked } from '@/core/password';
@@ -125,6 +126,8 @@ function PageRouter() {
       return <PasswordResetPage />;
     case 'network-nodes':
       return <NetworkNodesPage />;
+    case 'address-book':
+      return <AddressBookPage />;
     default:
       return <HomePage />;
   }

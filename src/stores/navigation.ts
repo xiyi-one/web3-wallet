@@ -20,7 +20,8 @@ export type Page =
   | 'send-confirm'
   | 'settings'
   | 'password-reset'
-  | 'network-nodes';
+  | 'network-nodes'
+  | 'address-book';
 
 export interface SendContext {
   symbol: string;
