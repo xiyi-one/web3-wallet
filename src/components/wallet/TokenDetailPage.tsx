@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { CHAIN_CONFIGS, CHAIN_IDS, type ChainId } from '@/core/chains/types';
 import { getChainsForToken, getTokensForChain } from '@/core/chains/tokens';
+import { getWalletCore } from '@/core/wasm';
 import { useNavigationStore } from '@/stores/navigation';
 import { useWalletStore } from '@/stores/wallet';
 
@@ -61,14 +62,34 @@ export function TokenDetailPage({ target }: Props) {
     ? chainConfig?.color ?? '#666'
     : STABLE_COLORS[target.symbol] ?? chainConfig?.color ?? '#666';
 
-  const walletAddress = useMemo(() => {
-    if (!wallet) return '0x...';
-    if (activeChain === CHAIN_IDS.TRON) {
-      const tronAccount = wallet.accounts?.find((a) => a.address.startsWith('T'));
-      if (tronAccount) return tronAccount.address;
+  const [walletAddress, setWalletAddress] = useState('0x...');
+
+  useEffect(() => {
+    if (!wallet) return;
+    let cancelled = false;
+
+    async function resolveAddress() {
+      const core = await getWalletCore();
+      let coinValue: number;
+
+      if (activeChain === CHAIN_IDS.BITCOIN) {
+        coinValue = core.CoinType.bitcoin.value;
+      } else if (activeChain === CHAIN_IDS.SOLANA) {
+        coinValue = core.CoinType.solana.value;
+      } else if (activeChain === CHAIN_IDS.TRON) {
+        coinValue = core.CoinType.tron.value;
+      } else {
+        coinValue = core.CoinType.ethereum.value;
+      }
+
+      const acct = wallet!.accounts?.find((a) => a.coin === coinValue);
+      if (!cancelled) {
+        setWalletAddress(acct?.address ?? wallet!.accounts?.[0]?.address ?? '0x...');
+      }
     }
-    const account = wallet.accounts?.find((a) => a.coin === 60);
-    return account?.address ?? wallet.accounts?.[0]?.address ?? '0x...';
+
+    resolveAddress();
+    return () => { cancelled = true; };
   }, [wallet, activeChain]);
 
   const [copied, setCopied] = useState(false);
@@ -89,9 +110,11 @@ export function TokenDetailPage({ target }: Props) {
     });
   };
 
+  const navigate = useNavigationStore((s) => s.navigate);
+
   const shortcuts = [
     { icon: ArrowUpRight, label: 'Send', action: handleSend },
-    { icon: ArrowDownLeft, label: 'Receive', action: () => {} },
+    { icon: ArrowDownLeft, label: 'Receive', action: () => navigate('receive') },
     { icon: ArrowLeftRight, label: 'Swap', action: () => {} },
     { icon: Shuffle, label: 'Bridge', action: () => {} },
   ];

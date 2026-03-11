@@ -5,11 +5,19 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ArrowLeft, Search, ChevronRight } from 'lucide-react';
 import {
   CHAIN_CONFIGS,
+  CHAIN_IDS,
   EVM_CHAIN_IDS,
   type ChainId,
 } from '@/core/chains/types';
 import { getTokensForChain, getChainsForToken, type TokenInfo } from '@/core/chains/tokens';
 import { useNavigationStore, type SendContext } from '@/stores/navigation';
+
+const ALL_CHAIN_IDS: ChainId[] = [
+  ...EVM_CHAIN_IDS,
+  CHAIN_IDS.BITCOIN,
+  CHAIN_IDS.SOLANA,
+  CHAIN_IDS.TRON,
+];
 
 const STABLE_COLORS: Record<string, string> = {
   USDC: '#2775CA',
@@ -40,7 +48,7 @@ export function SelectTokenPage() {
     const result: DisplayToken[] = [];
     const seen = new Set<string>();
 
-    for (const cid of EVM_CHAIN_IDS) {
+    for (const cid of ALL_CHAIN_IDS) {
       for (const t of getTokensForChain(cid)) {
         if (t.isNative) {
           const chain = CHAIN_CONFIGS[cid];
@@ -85,7 +93,7 @@ export function SelectTokenPage() {
   const chainOptions = useMemo(() => {
     if (!pendingSymbol) return [];
     return getChainsForToken(pendingSymbol)
-      .filter((cid) => EVM_CHAIN_IDS.includes(cid))
+      .filter((cid) => ALL_CHAIN_IDS.includes(cid))
       .map((cid) => {
         const chain = CHAIN_CONFIGS[cid];
         const token = getTokensForChain(cid).find((t) => t.symbol === pendingSymbol)!;
@@ -99,7 +107,7 @@ export function SelectTokenPage() {
       setView('chains');
       return;
     }
-    const chainId = t.chainId ?? EVM_CHAIN_IDS[0];
+    const chainId = t.chainId ?? ALL_CHAIN_IDS[0];
     const token = getTokensForChain(chainId).find((tk) => tk.symbol === t.symbol);
     if (!token) return;
     startSend(token, chainId);

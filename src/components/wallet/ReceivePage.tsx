@@ -33,6 +33,7 @@ export function ReceivePage() {
         [core.CoinType.ethereum.value]: 'ethereum',
         [core.CoinType.bitcoin.value]: 'bitcoin',
         [core.CoinType.solana.value]: 'solana',
+        [core.CoinType.tron.value]: 'tron',
       };
 
       const resolved: ChainAccount[] = [];

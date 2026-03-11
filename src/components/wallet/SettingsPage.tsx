@@ -1,4 +1,11 @@
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   ArrowLeft,
   KeyRound,
@@ -14,6 +21,7 @@ import {
   Monitor,
   CircleDollarSign,
   Languages,
+  Check,
 } from 'lucide-react';
 import { useNavigationStore } from '@/stores/navigation';
 import { useThemeStore, type Theme } from '@/stores/theme';
@@ -60,13 +68,20 @@ const THEME_OPTIONS: { value: Theme; label: string; icon: React.ReactNode }[] = 
   { value: 'system', label: 'System', icon: <Monitor className="size-4" /> },
 ];
 
+const CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'KRW', 'CNY', 'INR', 'AUD', 'CAD', 'CHF', 'HKD', 'SGD'];
+const LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Russian', 'Chinese', 'Japanese', 'Korean'];
+
 export function SettingsPage() {
   const goHome = useNavigationStore((s) => s.goHome);
   const navigate = useNavigationStore((s) => s.navigate);
   const navigateToSelectNetwork = useNavigationStore((s) => s.navigateToSelectNetwork);
   const { theme, setTheme } = useThemeStore();
-  const currency = useCurrencyStore((s) => s.currency);
-  const language = useLanguageStore((s) => s.language);
+  const { currency, setCurrency } = useCurrencyStore();
+  const { language, setLanguage } = useLanguageStore();
+  const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+
   return (
     <div className="flex size-full flex-col overflow-hidden bg-background text-foreground">
       <header className="flex shrink-0 items-center gap-3 px-4 py-3">
@@ -87,13 +102,13 @@ export function SettingsPage() {
             icon={<CircleDollarSign className="size-4" />}
             label="Currency"
             value={currency}
-            onClick={() => {}}
+            onClick={() => setCurrencyOpen(true)}
           />
           <SettingsItem
             icon={<Languages className="size-4" />}
             label="Language"
             value={language}
-            onClick={() => {}}
+            onClick={() => setLanguageOpen(true)}
           />
           <div className="flex items-center gap-3 px-4 py-3">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -154,10 +169,76 @@ export function SettingsPage() {
           <SettingsItem
             icon={<Info className="size-4" />}
             label="About"
-            onClick={() => {}}
+            onClick={() => setAboutOpen(true)}
           />
         </SettingsSection>
       </div>
+
+      <Dialog open={currencyOpen} onOpenChange={setCurrencyOpen}>
+        <DialogContent className="max-h-[80vh] overflow-hidden p-0">
+          <DialogHeader className="px-6 pt-6">
+            <DialogTitle>Select Currency</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[60vh] overflow-y-auto px-2 pb-4">
+            {CURRENCIES.map((c) => (
+              <button
+                key={c}
+                onClick={() => { setCurrency(c); setCurrencyOpen(false); }}
+                className="flex w-full items-center justify-between rounded-lg px-4 py-3 text-sm font-medium transition-colors hover:bg-accent/50"
+              >
+                {c}
+                {currency === c && <Check className="size-4 text-primary" />}
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={languageOpen} onOpenChange={setLanguageOpen}>
+        <DialogContent className="max-h-[80vh] overflow-hidden p-0">
+          <DialogHeader className="px-6 pt-6">
+            <DialogTitle>Select Language</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[60vh] overflow-y-auto px-2 pb-4">
+            {LANGUAGES.map((l) => (
+              <button
+                key={l}
+                onClick={() => { setLanguage(l); setLanguageOpen(false); }}
+                className="flex w-full items-center justify-between rounded-lg px-4 py-3 text-sm font-medium transition-colors hover:bg-accent/50"
+              >
+                {l}
+                {language === l && <Check className="size-4 text-primary" />}
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={aboutOpen} onOpenChange={setAboutOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>About</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-3 text-sm">
+            <div className="flex items-center gap-3">
+              <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10">
+                <Wallet className="size-6 text-primary" />
+              </div>
+              <div>
+                <p className="font-semibold">Web3 Wallet</p>
+                <p className="text-xs text-muted-foreground">Version 1.0.0</p>
+              </div>
+            </div>
+            <p className="text-muted-foreground">
+              A multi-chain wallet extension supporting Bitcoin, Ethereum, Solana, TRON, and other EVM-compatible networks.
+            </p>
+            <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+              <p>Built with React, TypeScript & Wallet Core</p>
+              <p>Licensed under MIT</p>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

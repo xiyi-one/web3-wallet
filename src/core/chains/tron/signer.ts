@@ -20,7 +20,7 @@ export function signTransaction(
   const output = TW.Tron.Proto.SigningOutput.decode(outputData);
 
   if (output.error !== TW.Common.Proto.SigningError.OK) {
-    throw new Error(`TRON signing failed: ${output.error_message || output.error}`);
+    throw new Error(`TRON signing failed: ${output.errorMessage || output.error}`);
   }
 
   return output.json;

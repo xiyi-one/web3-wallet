@@ -1,14 +1,17 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { CHAIN_CONFIGS, CHAIN_IDS } from '@/core/chains/types';
+import { CHAIN_CONFIGS, CHAIN_IDS, EVM_CHAIN_IDS } from '@/core/chains/types';
 import * as evmProvider from '@/core/chains/evm/provider';
+import * as btcProvider from '@/core/chains/bitcoin/provider';
+import * as solProvider from '@/core/chains/solana/provider';
 import * as tronProvider from '@/core/chains/tron/provider';
 import { useNavigationStore } from '@/stores/navigation';
 import { useWalletStore } from '@/stores/wallet';
+import { getWalletCore } from '@/core/wasm';
 
 const STABLE_COLORS: Record<string, string> = {
   USDC: '#2775CA',
@@ -26,14 +29,35 @@ export function SendPage() {
 
   const chainConfig = sendContext ? CHAIN_CONFIGS[sendContext.chainId] : null;
 
-  const walletAddress = useMemo(() => {
-    if (!wallet) return '';
-    if (sendContext?.chainId === CHAIN_IDS.TRON) {
-      const tronAccount = wallet.accounts?.find((a) => a.address.startsWith('T'));
-      if (tronAccount) return tronAccount.address;
+  const [walletAddress, setWalletAddress] = useState('');
+
+  useEffect(() => {
+    if (!wallet || !sendContext) return;
+    let cancelled = false;
+
+    async function resolveAddress() {
+      const core = await getWalletCore();
+      const chainId = sendContext!.chainId;
+      let coinValue: number;
+
+      if (chainId === CHAIN_IDS.BITCOIN) {
+        coinValue = core.CoinType.bitcoin.value;
+      } else if (chainId === CHAIN_IDS.SOLANA) {
+        coinValue = core.CoinType.solana.value;
+      } else if (chainId === CHAIN_IDS.TRON) {
+        coinValue = core.CoinType.tron.value;
+      } else {
+        coinValue = core.CoinType.ethereum.value;
+      }
+
+      const acct = wallet!.accounts?.find((a) => a.coin === coinValue);
+      if (!cancelled) {
+        setWalletAddress(acct?.address ?? wallet!.accounts?.[0]?.address ?? '');
+      }
     }
-    const acct = wallet.accounts?.find((a) => a.coin === 60);
-    return acct?.address ?? wallet.accounts?.[0]?.address ?? '';
+
+    resolveAddress();
+    return () => { cancelled = true; };
   }, [wallet, sendContext]);
 
   useEffect(() => {
@@ -44,19 +68,28 @@ export function SendPage() {
     async function fetchBalance() {
       try {
         let bal: string;
+        const cid = sendContext!.chainId;
         if (sendContext!.isNative) {
-          if (sendContext!.chainId === CHAIN_IDS.TRON) {
+          if (cid === CHAIN_IDS.BITCOIN) {
+            bal = await btcProvider.getBalance(walletAddress, chainConfig!.rpcUrl);
+          } else if (cid === CHAIN_IDS.SOLANA) {
+            bal = await solProvider.getBalance(walletAddress, chainConfig!.rpcUrl);
+          } else if (cid === CHAIN_IDS.TRON) {
             bal = await tronProvider.getBalance(walletAddress, chainConfig!.rpcUrl);
           } else {
             bal = await evmProvider.getBalance(walletAddress, chainConfig!.rpcUrl);
           }
         } else {
-          bal = await evmProvider.getErc20Balance(
-            sendContext!.tokenAddress!,
-            walletAddress,
-            sendContext!.decimals,
-            chainConfig!.rpcUrl,
-          );
+          if (EVM_CHAIN_IDS.includes(cid)) {
+            bal = await evmProvider.getErc20Balance(
+              sendContext!.tokenAddress!,
+              walletAddress,
+              sendContext!.decimals,
+              chainConfig!.rpcUrl,
+            );
+          } else {
+            bal = '0';
+          }
         }
         if (!cancelled) setBalance(bal);
       } catch {
@@ -137,7 +170,12 @@ export function SendPage() {
           <Label htmlFor="send-to">To Address</Label>
           <Input
             id="send-to"
-            placeholder="0x..."
+            placeholder={
+              sendContext.chainId === CHAIN_IDS.BITCOIN ? 'bc1...' :
+              sendContext.chainId === CHAIN_IDS.SOLANA ? 'Solana address...' :
+              sendContext.chainId === CHAIN_IDS.TRON ? 'T...' :
+              '0x...'
+            }
             value={toAddress}
             onChange={(e) => setToAddress(e.target.value)}
             className="font-mono text-sm"
