@@ -3,9 +3,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ArrowLeft, Loader2, CheckCircle2, XCircle } from 'lucide-react';
-import { formatEther, parseEther, parseUnits } from 'viem';
-import { CHAIN_CONFIGS, CHAIN_IDS } from '@/core/chains/types';
+import { formatEther, parseEther } from 'viem';
+import { CHAIN_CONFIGS, CHAIN_IDS, EVM_CHAIN_IDS } from '@/core/chains/types';
 import * as evmProvider from '@/core/chains/evm/provider';
+import * as btcProvider from '@/core/chains/bitcoin/provider';
 import * as evmSigner from '@/core/chains/evm/signer';
 import { getWalletCore } from '@/core/wasm';
 import { getKeyStore } from '@/core/keystore';
@@ -33,26 +34,83 @@ export function SendConfirmPage() {
 
   const chainConfig = sendContext ? CHAIN_CONFIGS[sendContext.chainId] : null;
 
-  const walletAddress = (() => {
-    if (!wallet) return '';
-    if (sendContext?.chainId === CHAIN_IDS.TRON) {
-      const tronAccount = wallet.accounts?.find((a) => a.address.startsWith('T'));
-      if (tronAccount) return tronAccount.address;
+  const [walletAddress, setWalletAddress] = useState('');
+
+  useEffect(() => {
+    if (!wallet || !sendContext) return;
+    let cancelled = false;
+
+    async function resolveAddress() {
+      const core = await getWalletCore();
+      const chainId = sendContext!.chainId;
+      let coinValue: number;
+
+      if (chainId === CHAIN_IDS.BITCOIN) {
+        coinValue = core.CoinType.bitcoin.value;
+      } else if (chainId === CHAIN_IDS.SOLANA) {
+        coinValue = core.CoinType.solana.value;
+      } else if (chainId === CHAIN_IDS.TRON) {
+        coinValue = core.CoinType.tron.value;
+      } else {
+        coinValue = core.CoinType.ethereum.value;
+      }
+
+      const acct = wallet!.accounts?.find((a) => a.coin === coinValue);
+      if (!cancelled) {
+        setWalletAddress(acct?.address ?? wallet!.accounts?.[0]?.address ?? '');
+      }
     }
-    const acct = wallet.accounts?.find((a) => a.coin === 60);
-    return acct?.address ?? wallet.accounts?.[0]?.address ?? '';
-  })();
+
+    resolveAddress();
+    return () => { cancelled = true; };
+  }, [wallet, sendContext]);
+
+  const [btcFeeRate, setBtcFeeRate] = useState<number | null>(null);
+  const [feeDisplay, setFeeDisplay] = useState<string>('--');
 
   const estimateGasAndFees = useCallback(async () => {
     if (!sendContext || !chainConfig || !walletAddress) return;
-    if (sendContext.chainId === CHAIN_IDS.TRON) {
-      // TRON uses bandwidth/energy model; we don't estimate gas here.
+
+    const cid = sendContext.chainId;
+
+    if (cid === CHAIN_IDS.TRON) {
       setGasPrice(null);
       setGasLimit(null);
       setNonce(null);
+      setFeeDisplay('~0 Bandwidth');
       setLoadingGas(false);
       return;
     }
+
+    if (cid === CHAIN_IDS.BITCOIN) {
+      setLoadingGas(true);
+      try {
+        const feeRates = await btcProvider.getFeeRate(chainConfig.rpcUrl);
+        setBtcFeeRate(feeRates.halfHourFee);
+        const estimatedBytes = 250;
+        const feeSats = feeRates.halfHourFee * estimatedBytes;
+        setFeeDisplay(`~${(feeSats / 1e8).toFixed(8)} BTC`);
+        setGasPrice(null);
+        setGasLimit(null);
+        setNonce(null);
+      } catch {
+        setBtcFeeRate(10);
+        setFeeDisplay('~0.00025000 BTC');
+      } finally {
+        setLoadingGas(false);
+      }
+      return;
+    }
+
+    if (cid === CHAIN_IDS.SOLANA) {
+      setGasPrice(null);
+      setGasLimit(null);
+      setNonce(null);
+      setFeeDisplay('~0.000005 SOL');
+      setLoadingGas(false);
+      return;
+    }
+
     setLoadingGas(true);
     try {
       let data: string | undefined;
@@ -82,10 +140,12 @@ export function SendConfirmPage() {
       setGasPrice(gp);
       setGasLimit(gl);
       setNonce(n);
+      setFeeDisplay(`${Number(formatEther(gp * gl)).toFixed(8)} ${chainConfig.symbol}`);
     } catch {
       setGasPrice(0n);
       setGasLimit(21000n);
       setNonce(0);
+      setFeeDisplay('--');
     } finally {
       setLoadingGas(false);
     }
@@ -96,13 +156,6 @@ export function SendConfirmPage() {
   }, [estimateGasAndFees]);
 
   if (!sendContext || !chainConfig) return null;
-
-  const gasFee =
-    gasPrice !== null && gasLimit !== null
-      ? formatEther(gasPrice * gasLimit)
-      : '--';
-
-  const nativeSymbol = chainConfig.symbol;
 
   const handleConfirm = () => {
     setStep('auth');
@@ -129,16 +182,10 @@ export function SendConfirmPage() {
   const broadcastTx = async () => {
     setStep('sending');
     try {
-      if (sendContext.chainId === CHAIN_IDS.TRON) {
-        const result = await coreSendTransaction({
-          walletId: wallet!.id,
-          password,
-          chainId: sendContext.chainId,
-          toAddress: sendContext.toAddress!,
-          amount: sendContext.amount!,
-        });
-        setTxHash(result.txHash);
-      } else {
+      const cid = sendContext.chainId;
+      const isEvm = EVM_CHAIN_IDS.includes(cid);
+
+      if (isEvm) {
         const core = await getWalletCore();
         const keystore = await getKeyStore();
         const storedWallet = await keystore.load(wallet!.id);
@@ -180,6 +227,15 @@ export function SendConfirmPage() {
 
         const hash = await evmProvider.broadcastTransaction(signedTx, chainConfig.rpcUrl);
         setTxHash(hash);
+      } else {
+        const result = await coreSendTransaction({
+          walletId: wallet!.id,
+          password,
+          chainId: cid,
+          toAddress: sendContext.toAddress!,
+          amount: sendContext.amount!,
+        });
+        setTxHash(result.txHash);
       }
       setStep('success');
     } catch (err) {
@@ -249,9 +305,21 @@ export function SendConfirmPage() {
             Your transaction has been broadcast to the network.
           </p>
           {txHash && (
-            <p className="break-all rounded-lg bg-muted px-3 py-2 text-center font-mono text-xs text-muted-foreground">
-              {txHash}
-            </p>
+            <div className="flex flex-col items-center gap-2">
+              <p className="break-all rounded-lg bg-muted px-3 py-2 text-center font-mono text-xs text-muted-foreground">
+                {txHash}
+              </p>
+              {chainConfig.explorerUrl && (
+                <a
+                  href={`${chainConfig.explorerUrl}/tx/${txHash}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-primary hover:underline"
+                >
+                  View on Explorer
+                </a>
+              )}
+            </div>
           )}
         </div>
         <div className="border-t px-4 py-3">
@@ -315,12 +383,16 @@ export function SendConfirmPage() {
           </div>
           <div className="h-px bg-border" />
           <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">Gas Fee</span>
+            <span className="text-sm text-muted-foreground">
+              {sendContext.chainId === CHAIN_IDS.TRON ? 'Network Fee' :
+               sendContext.chainId === CHAIN_IDS.BITCOIN ? 'Miner Fee' :
+               'Gas Fee'}
+            </span>
             {loadingGas ? (
               <Loader2 className="size-4 animate-spin text-muted-foreground" />
             ) : (
               <span className="text-sm font-medium">
-                {Number(gasFee).toFixed(8)} {nativeSymbol}
+                {feeDisplay}
               </span>
             )}
           </div>

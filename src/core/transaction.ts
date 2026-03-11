@@ -113,11 +113,13 @@ async function sendEvmTransaction(
     ),
   ]);
 
+  const config = getChainConfig(params.chainId);
   const signedTx = evmSigner.signTransaction(
     core,
     {
       toAddress: params.toAddress,
       amount: params.amount,
+      chainId: config.chainId,
       nonce,
       gasPrice,
       gasLimit,

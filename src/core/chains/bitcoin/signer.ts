@@ -29,7 +29,7 @@ export function signTransaction(
         index: utxo.vout,
         sequence: 0xffffffff,
       }),
-      amount: satoshiAmount,
+      amount: utxo.value,
       script: lockScript.data(),
     });
   });
