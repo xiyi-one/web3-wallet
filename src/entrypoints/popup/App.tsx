@@ -26,7 +26,20 @@ import { hasPassword, isUnlocked } from '@/core/password';
 import { useNavigationStore } from '@/stores/navigation';
 import { useWalletStore } from '@/stores/wallet';
 import { useThemeStore, applyTheme } from '@/stores/theme';
+import { usePriceStore } from '@/stores/price';
+import { useCurrencyStore } from '@/stores/currency';
 import { Loader2 } from 'lucide-react';
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: '$', EUR: '€', GBP: '£', JPY: '¥', KRW: '₩',
+  CNY: '¥', INR: '₹', AUD: 'A$', CAD: 'C$', CHF: 'CHF ',
+  HKD: 'HK$', SGD: 'S$',
+};
+
+function formatTotalBalance(value: number, currency: string): string {
+  const sym = CURRENCY_SYMBOLS[currency] ?? '$';
+  return `${sym}${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
 
 type AuthState = 'loading' | 'set-password' | 'unlock' | 'ready';
 
@@ -133,6 +146,8 @@ function PageRouter() {
 function HomePage() {
   const navigate = useNavigationStore((s) => s.navigate);
   const activeWallet = useWalletStore((s) => s.activeWallet);
+  const totalBalance = usePriceStore((s) => s.totalBalance);
+  const currency = useCurrencyStore((s) => s.currency);
 
   return (
     <div className="flex size-full flex-col overflow-hidden bg-background text-foreground">
@@ -140,7 +155,9 @@ function HomePage() {
         <WalletHeader />
         <Separator />
         <div className="flex flex-col items-center gap-1 py-4">
-          <p className="text-3xl font-bold tracking-tight">$0.00</p>
+          <p className="text-3xl font-bold tracking-tight">
+            {formatTotalBalance(totalBalance, currency)}
+          </p>
           <p className="text-sm text-muted-foreground">Total Balance</p>
         </div>
         <WalletShortcuts
