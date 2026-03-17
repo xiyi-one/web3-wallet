@@ -11,6 +11,7 @@ import { useNavigationStore } from '@/stores/navigation';
 import { useWalletStore } from '@/stores/wallet';
 import { usePriceStore } from '@/stores/price';
 import { useCurrencyStore } from '@/stores/currency';
+import { usePriceSourceStore } from '@/stores/price-source';
 import { useRpcNodesStore } from '@/stores/rpc-nodes';
 import type { TokenDetailTarget } from './TokenDetailPage';
 
@@ -256,6 +257,7 @@ export function TokenList() {
   const wallet = useWalletStore((s) => s.activeWallet);
   const { prices, fetchPrices, setTotalBalance } = usePriceStore();
   const currency = useCurrencyStore((s) => s.currency);
+  const priceSource = usePriceSourceStore((s) => s.priceSource);
 
   const [balances, setBalances] = useState<Record<string, number>>({});
   const [loadingBalances, setLoadingBalances] = useState(false);
@@ -266,7 +268,7 @@ export function TokenList() {
 
   useEffect(() => {
     fetchPrices();
-  }, [fetchPrices]);
+  }, [fetchPrices, priceSource]);
 
   const fetchBalances = useCallback(async () => {
     if (!wallet?.accounts?.length) return;
