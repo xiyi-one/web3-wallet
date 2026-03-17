@@ -22,11 +22,14 @@ import {
   CircleDollarSign,
   Languages,
   Check,
+  TrendingUp,
 } from 'lucide-react';
 import { useNavigationStore } from '@/stores/navigation';
 import { useThemeStore, type Theme } from '@/stores/theme';
 import { useCurrencyStore } from '@/stores/currency';
 import { useLanguageStore } from '@/stores/language';
+import { usePriceSourceStore, type PriceSource } from '@/stores/price-source';
+import { usePriceStore } from '@/stores/price';
 
 interface SettingsItemProps {
   icon: React.ReactNode;
@@ -71,6 +74,11 @@ const THEME_OPTIONS: { value: Theme; label: string; icon: React.ReactNode }[] = 
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'KRW', 'CNY', 'INR', 'AUD', 'CAD', 'CHF', 'HKD', 'SGD'];
 const LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Russian', 'Chinese', 'Japanese', 'Korean'];
 
+const PRICE_SOURCE_OPTIONS: { value: PriceSource; label: string; description: string }[] = [
+  { value: 'dexscreener', label: 'DexScreener', description: 'DEX-based real-time prices' },
+  { value: 'defillama', label: 'DefiLlama', description: 'Aggregated DeFi prices' },
+];
+
 export function SettingsPage() {
   const goHome = useNavigationStore((s) => s.goHome);
   const navigate = useNavigationStore((s) => s.navigate);
@@ -78,8 +86,11 @@ export function SettingsPage() {
   const { theme, setTheme } = useThemeStore();
   const { currency, setCurrency } = useCurrencyStore();
   const { language, setLanguage } = useLanguageStore();
+  const { priceSource, setPriceSource } = usePriceSourceStore();
+  const fetchPrices = usePriceStore((s) => s.fetchPrices);
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
+  const [priceSourceOpen, setPriceSourceOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
 
   return (
@@ -109,6 +120,12 @@ export function SettingsPage() {
             label="Language"
             value={language}
             onClick={() => setLanguageOpen(true)}
+          />
+          <SettingsItem
+            icon={<TrendingUp className="size-4" />}
+            label="Price Source"
+            value={PRICE_SOURCE_OPTIONS.find((o) => o.value === priceSource)?.label}
+            onClick={() => setPriceSourceOpen(true)}
           />
           <div className="flex items-center gap-3 px-4 py-3">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -208,6 +225,33 @@ export function SettingsPage() {
               >
                 {l}
                 {language === l && <Check className="size-4 text-primary" />}
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={priceSourceOpen} onOpenChange={setPriceSourceOpen}>
+        <DialogContent className="max-h-[80vh] overflow-hidden p-0">
+          <DialogHeader className="px-6 pt-6">
+            <DialogTitle>Price Source</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[60vh] overflow-y-auto px-2 pb-4">
+            {PRICE_SOURCE_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => {
+                  setPriceSource(opt.value);
+                  setPriceSourceOpen(false);
+                  fetchPrices();
+                }}
+                className="flex w-full items-center justify-between rounded-lg px-4 py-3 transition-colors hover:bg-accent/50"
+              >
+                <div className="flex flex-col items-start">
+                  <span className="text-sm font-medium">{opt.label}</span>
+                  <span className="text-xs text-muted-foreground">{opt.description}</span>
+                </div>
+                {priceSource === opt.value && <Check className="size-4 text-primary" />}
               </button>
             ))}
           </div>
